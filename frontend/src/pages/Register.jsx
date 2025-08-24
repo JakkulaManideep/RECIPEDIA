@@ -4,8 +4,8 @@ import axios from "axios";
 import { motion } from "framer-motion";
 import { Mail, Lock, Phone, MapPin, Calendar, ArrowRight, Eye, EyeOff, User, ChefHat, XCircle, Sparkles } from "lucide-react";
 
-const CustomFormInput = ({ icon: Icon, type = "text", name, value, onChange, placeholder, required, autoComplete, min, max, minLength, error, ...props }) => {
-  const [isFocused, setIsFocused] = useState(false);
+const CustomFormInput = ({ icon: Icon, type = "text", name, value, onChange, onBlur, placeholder, required, autoComplete, min, max, minLength, error, ...props }) => { 
+const [isFocused, setIsFocused] = useState(false);
 
   return (
     <motion.div initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} className="relative w-full">
@@ -22,7 +22,10 @@ const CustomFormInput = ({ icon: Icon, type = "text", name, value, onChange, pla
         value={value}
         onChange={onChange}
         onFocus={() => setIsFocused(true)}
-        onBlur={() => setIsFocused(false)}
+        onBlur={(e) => {
+        setIsFocused(false);
+        if (onBlur) onBlur(e);  // Add this line
+        }}
         placeholder={placeholder}
         required={required}
         autoComplete={autoComplete}
@@ -93,20 +96,80 @@ const Register = () => {
   const [loading, setLoading] = useState(false);
   const [generalError, setGeneralError] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
+  const [touchedFields, setTouchedFields] = useState({});
 
-  const handleInputChange = (e) => {
-    const { name, value, type, checked } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: type === "checkbox" ? checked : value }));
+const handleInputChange = (e) => {
+  const { name, value, type, checked } = e.target;
+  setFormData((prev) => ({ ...prev, [name]: type === "checkbox" ? checked : value }));
 
-    // Clear specific field error when input changes
-    if (fieldErrors[name]) {
-      setFieldErrors((prev) => ({ ...prev, [name]: "" }));
-    }
-    // Clear general error if any input changes
-    if (generalError) setGeneralError("");
-  };
+  // Real-time validation for already touched fields
+  if (touchedFields[name]) {
+    const fieldError = validateField(name, value);
+    setFieldErrors(prev => ({ ...prev, [name]: fieldError }));
+  }
 
+  // Clear specific field error when input changes
+  if (fieldErrors[name]) {
+    setFieldErrors((prev) => ({ ...prev, [name]: "" }));
+  }
+  
+  // Clear general error if any input changes
+  if (generalError) setGeneralError("");
+};
   const togglePassword = () => setShowPassword((prev) => !prev);
+  const validateField = (name, value) => {
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  const phoneRegex = /^\+?(\d[\s-]?)?(\(?\d{3}\)?[\s-]?)?[\d\s-]{7,15}$/;
+
+  switch (name) {
+    case 'username':
+      if (!value.trim()) return "Username is required.";
+      if (value.trim().length < 3) return "Username must be at least 3 characters.";
+      if (value.trim().length > 30) return "Username cannot exceed 30 characters.";
+      return "";
+    
+    case 'email':
+      if (!value.trim()) return "Email is required.";
+      if (!emailRegex.test(value.trim())) return "Please enter a valid email address.";
+      return "";
+    
+    case 'password':
+      if (!value) return "Password is required.";
+      if (value.length < 8) return "Password must be at least 8 characters long.";
+      if (!/[A-Z]/.test(value)) return "Password needs at least one uppercase letter.";
+      if (!/[a-z]/.test(value)) return "Password needs at least one lowercase letter.";
+      if (!/[0-9]/.test(value)) return "Password needs at least one digit.";
+      if (!/[!@#$%^&*()]/.test(value)) return "Password needs at least one special character.";
+      return "";
+    
+    case 'age':
+      if (!value) return "Age is required.";
+      if (isNaN(parseInt(value)) || parseInt(value) < 1 || parseInt(value) > 120) {
+        return "Age must be between 1 and 120.";
+      }
+      return "";
+    
+    case 'gender':
+      if (!value) return "Gender is required.";
+      return "";
+    
+    case 'phone':
+      if (value.trim() && !phoneRegex.test(value.trim())) {
+        return "Please enter a valid phone number (e.g., +15551234567).";
+      }
+      return "";
+    
+    default:
+      return "";
+  }
+};
+const handleFieldBlur = (e) => {
+  const { name, value } = e.target;
+  setTouchedFields(prev => ({ ...prev, [name]: true }));
+  
+  const fieldError = validateField(name, value);
+  setFieldErrors(prev => ({ ...prev, [name]: fieldError }));
+};
 
   const validateForm = () => {
     const { username, email, password, age, gender, phone, agreeTerms } = formData;
@@ -337,12 +400,12 @@ const Register = () => {
         <motion.div variants={containerVariants} initial="hidden" animate="visible" className="space-y-4">
           {/* Username */}
           <motion.div variants={childVariants}>
-            <CustomFormInput placeholder="Username" name="username" value={formData.username} onChange={handleInputChange} icon={User} required error={fieldErrors.username} />
+            <CustomFormInput placeholder="Username" name="username" value={formData.username} onChange={handleInputChange} onBlur={handleFieldBlur} icon={User} required error={touchedFields.username ? fieldErrors.username : ""} />
           </motion.div>
 
           {/* Email */}
           <motion.div variants={childVariants}>
-            <CustomFormInput placeholder="Email" type="email" name="email" value={formData.email} onChange={handleInputChange} icon={Mail} required error={fieldErrors.email} autoComplete="email" />
+            <CustomFormInput placeholder="Email" type="email" name="email" value={formData.email} onChange={handleInputChange} onBlur={handleFieldBlur} icon={Mail} required  error={touchedFields.email ? fieldErrors.email : ""} autoComplete="email" />
           </motion.div>
 
           {/* Password */}
@@ -353,6 +416,7 @@ const Register = () => {
               placeholder="Password (min 8 chars, strong)"
               value={formData.password}
               onChange={handleInputChange}
+              onBlur={handleFieldBlur}  
               minLength={8}
               required
               autoComplete="new-password"
@@ -373,17 +437,17 @@ const Register = () => {
               {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
             </span>
             <Lock className={`absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 transition-colors duration-200 ${fieldErrors.password ? 'text-red-500' : 'text-gray-400'}`} />
-            {fieldErrors.password && (
-              <p className="mt-1 text-xs text-red-600 flex items-center gap-1.5" id="password-error">
-                {fieldErrors.password}
-              </p>
+            {touchedFields.password && fieldErrors.password && (
+            <p className="mt-1 text-xs text-red-600 flex items-center gap-1.5" id="password-error">
+            {fieldErrors.password}
+            </p>
             )}
           </motion.div>
 
           {/* Age and Gender */}
           <motion.div variants={childVariants} className="grid grid-cols-2 gap-3">
             {/* Age */}
-            <CustomFormInput placeholder="Age" type="number" name="age" value={formData.age} onChange={handleInputChange} icon={Calendar} min="1" max="120" required error={fieldErrors.age} />
+            <CustomFormInput placeholder="Age" type="number" name="age" value={formData.age} onChange={handleInputChange} onBlur={handleFieldBlur} icon={Calendar} min="1" max="120" required error={touchedFields.age ? fieldErrors.age : ""} />
 
             {/* Gender Select */}
             <motion.div initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} className="relative w-full">
@@ -391,6 +455,7 @@ const Register = () => {
                 name="gender"
                 value={formData.gender}
                 onChange={handleInputChange}
+                onBlur={handleFieldBlur} 
                 required
                 className={`w-full border rounded-xl pl-3 pr-8 py-2 text-sm outline-none appearance-none transition-all duration-300 bg-white cursor-pointer
                   ${fieldErrors.gender ? 'border-red-500 text-red-800 bg-red-50' :
@@ -410,17 +475,17 @@ const Register = () => {
               <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-gray-500">
                 <svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z"/></svg>
               </div>
-              {fieldErrors.gender && (
-                <p className="mt-1 text-xs text-red-600 flex items-center gap-1.5" id="gender-error">
-                  {fieldErrors.gender}
-                </p>
+              {touchedFields.gender && fieldErrors.gender && (
+              <p className="mt-1 text-xs text-red-600 flex items-center gap-1.5" id="gender-error">
+              {fieldErrors.gender}
+              </p>
               )}
             </motion.div>
           </motion.div>
 
           {/* Phone */}
           <motion.div variants={childVariants}>
-            <CustomFormInput placeholder="Phone (Optional)" type="tel" name="phone" value={formData.phone} onChange={handleInputChange} icon={Phone} error={fieldErrors.phone} autoComplete="tel" />
+            <CustomFormInput placeholder="Phone (Optional)" type="tel" name="phone" value={formData.phone} onChange={handleInputChange} onBlur={handleFieldBlur}  icon={Phone} error={touchedFields.phone ? fieldErrors.phone : ""} autoComplete="tel" />
           </motion.div>
 
           {/* Address Textarea */}
