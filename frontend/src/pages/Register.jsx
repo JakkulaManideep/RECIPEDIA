@@ -170,6 +170,29 @@ const handleFieldBlur = (e) => {
   const fieldError = validateField(name, value);
   setFieldErrors(prev => ({ ...prev, [name]: fieldError }));
 };
+  // Handle input change
+ // Updated input change handler with real-time validation
+const handleInputChange = (e) => {
+  const { name, value } = e.target;
+  setFormData(prev => ({ ...prev, [name]: value }));
+  
+  // Real-time validation for already touched fields
+  if (touchedFields[name]) {
+    const fieldError = validateField(name, value);
+    setFieldErrors(prev => ({ ...prev, [name]: fieldError }));
+  }
+  
+  if (error) setError("");
+};
+
+// Add new blur handler (add this function)
+const handleFieldBlur = (e) => {
+  const { name, value } = e.target;
+  setTouchedFields(prev => ({ ...prev, [name]: true }));
+  
+  const fieldError = validateField(name, value);
+  setFieldErrors(prev => ({ ...prev, [name]: fieldError }));
+};
 
   const validateForm = () => {
     const { username, email, password, age, gender, phone, agreeTerms } = formData;
@@ -217,6 +240,59 @@ const handleFieldBlur = (e) => {
     if (phone.trim() && !phoneRegex.test(phone.trim())) {
       errors.phone = "Please enter a valid phone number (e.g., +15551234567).";
     }
+// Form validation
+const [fieldErrors, setFieldErrors] = useState({});
+const [touchedFields, setTouchedFields] = useState({});
+
+// Individual field validation function
+const validateField = (name, value) => {
+  switch (name) {
+    case 'username':
+      if (!value?.trim()) return "Username is required";
+      if (value.length < 3) return "Username must be at least 3 characters";
+      if (!/^[a-zA-Z0-9_]+$/.test(value)) return "Username can only contain letters, numbers, and underscores";
+      return "";
+    case 'email':
+      if (!value?.trim()) return "Email is required";
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return "Please enter a valid email address";
+      return "";
+    case 'password':
+      if (!value) return "Password is required";
+      if (value.length < 8) return "Password must be at least 8 characters long";
+      if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/.test(value)) return "Password must contain uppercase, lowercase, and number";
+      return "";
+    case 'age':
+      if (!value) return "Age is required";
+      const ageNum = parseInt(value);
+      if (isNaN(ageNum) || ageNum < 13 || ageNum > 120) return "Age must be between 13 and 120";
+      return "";
+    case 'gender':
+      if (!value) return "Please select your gender";
+      const validGenders = ["male", "female", "other", "prefer-not-to-say"];
+      if (!validGenders.includes(value)) return "Please select a valid gender option";
+      return "";
+    case 'phone':
+      if (!value?.trim()) return "Phone number is required";
+      const cleanPhone = value.replace(/\s/g, '');
+      if (!/^[\+]?[1-9][\d]{9,15}$/.test(cleanPhone)) return "Please enter a valid phone number (10-16 digits)";
+      return "";
+    case 'address':
+      if (!value?.trim()) return "Address is required";
+      if (value.trim().length < 10) return "Please enter a complete address";
+      return "";
+    default:
+      return "";
+  }
+};
+
+// Updated form validation for final submit
+const validateForm = () => {
+  const errors = {};
+  
+  Object.keys(formData).forEach(field => {
+    const error = validateField(field, formData[field]);
+    if (error) errors[field] = error;
+  });
 
     if (!agreeTerms) errors.agreeTerms = "You must agree to the Terms & Privacy Policy.";
 
@@ -225,6 +301,15 @@ const handleFieldBlur = (e) => {
   };
 
   const handleSubmit = async (e) => {
+  if (!agreeTerms) {
+    errors.terms = "Please agree to the Terms of Use & Privacy Policy";
+  }
+
+  setFieldErrors(errors);
+  return Object.keys(errors).length === 0;
+};
+  // Handle form submit
+  const handleRegister = async (e) => {
     e.preventDefault();
 
     setGeneralError("");
@@ -390,22 +475,51 @@ const handleFieldBlur = (e) => {
             className="text-red-600 bg-red-100 border border-red-200 rounded-lg p-2 text-xs text-center flex items-center justify-center gap-2"
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3 }}
+            transition={{ delay: 0.1, duration: 0.5 }}
           >
-            <XCircle className="h-4 w-4" />
-            {generalError}
-          </motion.p>
-        )}
-
-        <motion.div variants={containerVariants} initial="hidden" animate="visible" className="space-y-4">
-          {/* Username */}
-          <motion.div variants={childVariants}>
-            <CustomFormInput placeholder="Username" name="username" value={formData.username} onChange={handleInputChange} onBlur={handleFieldBlur} icon={User} required error={touchedFields.username ? fieldErrors.username : ""} />
+            <FormInput
+            type="text"
+            name="username"
+            placeholder="Enter your username"
+            value={formData.username}
+            onChange={handleInputChange}
+            onBlur={handleFieldBlur} 
+            required
+            icon={User}
+            aria-describedby={fieldErrors.username ? "username-error" : undefined} 
+            aria-invalid={!!fieldErrors.username} 
+            />
+            {touchedFields.username && fieldErrors.username && ( //error display
+            <p id="username-error" className="mt-1 text-sm text-red-600" role="alert">
+            {fieldErrors.username}
+            </p>
+            )}
           </motion.div>
 
           {/* Email */}
-          <motion.div variants={childVariants}>
-            <CustomFormInput placeholder="Email" type="email" name="email" value={formData.email} onChange={handleInputChange} onBlur={handleFieldBlur} icon={Mail} required  error={touchedFields.email ? fieldErrors.email : ""} autoComplete="email" />
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.2, duration: 0.5 }}
+          >
+            <FormInput
+              type="email"
+              name="email"
+              placeholder="Enter your email"
+              value={formData.email}
+              onChange={handleInputChange}
+              onBlur={handleFieldBlur} 
+              required
+              autoComplete="email"
+              icon={Mail}
+              aria-describedby={fieldErrors.email ? "email-error" : undefined} 
+              aria-invalid={!!fieldErrors.email} 
+            />
+            {touchedFields.email && fieldErrors.email && ( //error display
+            <p id="email-error" className="mt-1 text-sm text-red-600" role="alert">
+            {fieldErrors.email}
+            </p>
+            )}
           </motion.div>
 
           {/* Password */}
@@ -418,6 +532,7 @@ const handleFieldBlur = (e) => {
               onChange={handleInputChange}
               onBlur={handleFieldBlur}  
               minLength={8}
+              onBlur={handleFieldBlur}
               required
               autoComplete="new-password"
               className={`w-full border rounded-xl pl-10 pr-10 py-2 text-sm transition-all duration-300 outline-none
@@ -443,6 +558,44 @@ const handleFieldBlur = (e) => {
             </p>
             )}
           </motion.div>
+              icon={Lock}
+              aria-describedby={fieldErrors.password ? "password-error" : undefined} 
+              aria-invalid={!!fieldErrors.password} 
+            />
+            {touchedFields.password && fieldErrors.password && ( //error display
+            <p id="password-error" className="mt-1 text-sm text-red-600" role="alert">
+            {fieldErrors.password}
+            </p>
+            )}
+          </motion.div>
+
+          {/* Age and Gender Row */}
+          <div className="grid grid-cols-2 gap-4">
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.4, duration: 0.5 }}
+            >
+              <FormInput
+                type="number"
+                name="age"
+                placeholder="Age"
+                value={formData.age}
+                onChange={handleInputChange}
+                onBlur={handleFieldBlur}
+                required
+                min="1"
+                max="120"
+                icon={Calendar}
+                aria-describedby={fieldErrors.age ? "age-error" : undefined} 
+                aria-invalid={!!fieldErrors.age} 
+              />
+            {touchedFields.age && fieldErrors.age && ( //error display
+            <p id="age-error" className="mt-1 text-sm text-red-600" role="alert">
+            {fieldErrors.age}
+            </p>
+            )}
+            </motion.div>
 
           {/* Age and Gender */}
           <motion.div variants={childVariants} className="grid grid-cols-2 gap-3">
@@ -486,30 +639,52 @@ const handleFieldBlur = (e) => {
           {/* Phone */}
           <motion.div variants={childVariants}>
             <CustomFormInput placeholder="Phone (Optional)" type="tel" name="phone" value={formData.phone} onChange={handleInputChange} onBlur={handleFieldBlur}  icon={Phone} error={touchedFields.phone ? fieldErrors.phone : ""} autoComplete="tel" />
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.6, duration: 0.5 }}
+          >
+            <FormInput
+              type="tel"
+              name="phone"
+              placeholder="Enter your phone number"
+              value={formData.phone}
+              onChange={handleInputChange}
+              onBlur={handleFieldBlur}
+              required
+              icon={Phone}
+              aria-describedby={fieldErrors.phone ? "phone-error" : undefined} 
+              aria-invalid={!!fieldErrors.phone} 
+            />
+            {touchedFields.phone && fieldErrors.phone && ( //error display
+            <p id="phone-error" className="mt-1 text-sm text-red-600" role="alert">
+            {fieldErrors.phone}
+            </p>
+            )}
           </motion.div>
 
-          {/* Address Textarea */}
-          <motion.div variants={childVariants} className="relative">
-            <MapPin className="absolute left-3 top-3 text-gray-400 w-5 h-5" />
-            <textarea
-              placeholder="Address (Optional)"
+          {/* Address */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.7, duration: 0.5 }}
+          >
+            <FormInput
+              type="text"
               name="address"
+              placeholder="Enter your address"
               value={formData.address}
               onChange={handleInputChange}
-              className={`w-full border rounded-xl pl-10 pr-4 py-2 text-sm outline-none resize-none transition-all duration-300
-                ${fieldErrors.address
-                  ? 'border-red-500 focus:border-red-500 text-red-800 placeholder-red-300 bg-red-50'
-                  : 'border-gray-200 focus:border-red-400 text-gray-800 placeholder-gray-400 focus:shadow-sm focus:shadow-red-100 bg-white'
-                }
-              `}
-              rows="3"
-              aria-invalid={fieldErrors.address ? "true" : "false"}
-              aria-describedby={fieldErrors.address ? "address-error" : undefined}
+              onBlur={handleFieldBlur} 
+              required
+              icon={MapPin}
+              aria-describedby={fieldErrors.address ? "address-error" : undefined} 
+              aria-invalid={!!fieldErrors.address} 
             />
-            {fieldErrors.address && (
-              <p className="mt-1 text-xs text-red-600 flex items-center gap-1.5" id="address-error">
-                {fieldErrors.address}
-              </p>
+            {touchedFields.address && fieldErrors.address && ( //error display
+            <p id="address-error" className="mt-1 text-sm text-red-600" role="alert">
+            {fieldErrors.address}
+            </p>
             )}
           </motion.div>
 
